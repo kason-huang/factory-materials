@@ -99,7 +99,7 @@
     },
     "/materials/{code}": {
       "get": {
-        "summary": "物料详情",
+        "summary": "按物料编码查询库存、备注和库位",
         "responses": {
           "200": {
             "description": "成功",
@@ -107,6 +107,25 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Detail"
+                },
+                "example": {
+                  "material_code": "DEMO-001",
+                  "name": "示例线材",
+                  "remark": "防潮",
+                  "total_quantity": 10,
+                  "location_count": 1,
+                  "locations": [
+                    {
+                      "location_code": "库位1",
+                      "map_name": "DEMO",
+                      "material_code": "DEMO-001",
+                      "quantity": 10,
+                      "x": 1.0,
+                      "y": 2.0,
+                      "yaw": 90.0,
+                      "height": 700.0
+                    }
+                  ]
                 }
               }
             }
@@ -115,10 +134,21 @@
             "$ref": "#/components/responses/E400"
           },
           "404": {
-            "$ref": "#/components/responses/E404"
-          },
-          "409": {
-            "$ref": "#/components/responses/E409"
+            "description": "物料不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "missing": {
+                    "value": {
+                      "error": "找不到物料"
+                    }
+                  }
+                }
+              }
+            }
           },
           "413": {
             "$ref": "#/components/responses/E413"
@@ -135,9 +165,12 @@
             "schema": {
               "type": "string",
               "minLength": 1
-            }
+            },
+            "description": "物料编码",
+            "example": "DEMO-001"
           }
-        ]
+        ],
+        "description": "编码按字符串精确匹配，保留前导零。total_quantity 是所有库位的库存总量，locations 列出各库位余额。未分配库位时返回空数组和零库存。"
       },
       "patch": {
         "summary": "编辑物料",
@@ -524,14 +557,42 @@
     },
     "/locations/{code}/adjust": {
       "post": {
-        "summary": "增减库存，不可盲目重试",
+        "summary": "按库位增加或扣减库存",
         "responses": {
           "200": {
-            "description": "成功",
+            "description": "返回更新后的完整库位。两个示例各自从 10 件开始，quantity 为当前库位余额。",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Location"
+                },
+                "examples": {
+                  "increase": {
+                    "summary": "增加 1 件",
+                    "value": {
+                      "location_code": "库位1",
+                      "map_name": "DEMO",
+                      "material_code": "DEMO-001",
+                      "quantity": 11,
+                      "x": 1.0,
+                      "y": 2.0,
+                      "yaw": 90.0,
+                      "height": 700.0
+                    }
+                  },
+                  "decrease": {
+                    "summary": "扣减 1 件",
+                    "value": {
+                      "location_code": "库位1",
+                      "map_name": "DEMO",
+                      "material_code": "DEMO-001",
+                      "quantity": 9,
+                      "x": 1.0,
+                      "y": 2.0,
+                      "yaw": 90.0,
+                      "height": 700.0
+                    }
+                  }
                 }
               }
             }
@@ -540,10 +601,48 @@
             "$ref": "#/components/responses/E400"
           },
           "404": {
-            "$ref": "#/components/responses/E404"
+            "description": "库位不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "missing": {
+                    "value": {
+                      "error": "找不到库位"
+                    }
+                  }
+                }
+              }
+            }
           },
           "409": {
-            "$ref": "#/components/responses/E409"
+            "description": "库存未变更",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "insufficient": {
+                    "value": {
+                      "error": "库存不足"
+                    }
+                  },
+                  "unassigned": {
+                    "value": {
+                      "error": "请先关联物料"
+                    }
+                  },
+                  "overflow": {
+                    "value": {
+                      "error": "库存超出上限"
+                    }
+                  }
+                }
+              }
+            }
           },
           "413": {
             "$ref": "#/components/responses/E413"
@@ -560,7 +659,9 @@
             "schema": {
               "type": "string",
               "minLength": 1
-            }
+            },
+            "description": "库位号，取自物料详情的 locations[].location_code",
+            "example": "库位1"
           }
         ],
         "requestBody": {
@@ -569,10 +670,25 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Adjust"
+              },
+              "examples": {
+                "increase": {
+                  "summary": "增加 1 件",
+                  "value": {
+                    "delta": 1
+                  }
+                },
+                "decrease": {
+                  "summary": "扣减 1 件",
+                  "value": {
+                    "delta": -1
+                  }
+                }
               }
             }
           }
-        }
+        },
+        "description": "先查询物料详情，从 locations 中选取实际操作的 location_code。delta 为正时增加，为负时扣减，不能为零。每次成功请求都会修改库存，超时后请核对库存，勿自动重发。包装备注不参与换算。"
       }
     },
     "/reset/preview": {
@@ -990,7 +1106,12 @@
             "maximum": 9223372036854775807,
             "not": {
               "const": 0
-            }
+            },
+            "description": "非零整数。每次存入 1 件传 1，取出 1 件传 -1。",
+            "examples": [
+              1,
+              -1
+            ]
           }
         },
         "additionalProperties": false,
