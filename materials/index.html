@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>物料与库位管理</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<svg width="34" height="36" viewBox="0 0 34 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M17 2 32 10v16l-15 8-15-8V10zM2 10l15 8 15-8M17 18v16M10 6l15 8v6"/></svg>
+<strong>物料系统</strong><span class="grow"></span>
+<button id="refresh">刷新</button><button id="reset">数据重置</button>
+</div></header>
+<main class="wrap">
+<div class="bar" id="stats"></div>
+<section>
+<nav class="bar"><button data-tab="locations">库位管理</button><button data-tab="materials">物料管理</button></nav>
+<div class="bar tools">
+<input id="search" type="search" aria-label="搜索">
+<select id="map" aria-label="地图筛选"></select>
+<span class="grow"></span><button class="primary" id="add">新增库位</button>
+</div>
+<p role="alert" id="notice"></p>
+<div class="scroll"><table><thead></thead><tbody></tbody></table></div>
+<footer id="foot"></footer>
+</section>
+</main>
+<dialog aria-labelledby="title">
+<form id="editor">
+<div class="bar"><h2 class="grow" id="title"></h2><button type="button" id="close" aria-label="关闭">×</button></div>
+<div id="fields"></div>
+<p role="alert" id="error"></p>
+<div class="bar end"><button type="button" id="cancel">取消</button><button class="primary" id="save">保存</button></div>
+</form>
+</dialog>
+</body></html>
